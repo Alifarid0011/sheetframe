@@ -1,6 +1,7 @@
 package sheetframe
 
 import (
+	"bufio"
 	"encoding/csv"
 	"fmt"
 	"io"
@@ -8,11 +9,17 @@ import (
 	"time"
 )
 
-// ReadCSV reads a header and typed rows. Blank cells are null. Columns that
+// ReadCSV reads a header and typed rows, accepting an optional leading UTF-8 BOM.
+// Blank cells are null. Columns that
 // contain only numeric or true/false cells are inferred; otherwise they remain
 // strings. Numeric inference may remove leading zeros from identifiers.
 func ReadCSV(r io.Reader) (Frame, error) {
-	reader := csv.NewReader(r)
+	buffered := bufio.NewReader(r)
+	// Strip the UTF-8 signature before CSV parsing so quoted headers work too.
+	if prefix, _ := buffered.Peek(3); string(prefix) == "\xef\xbb\xbf" {
+		_, _ = buffered.Discard(3)
+	}
+	reader := csv.NewReader(buffered)
 	headers, err := reader.Read()
 	if err != nil {
 		return Frame{}, fmt.Errorf("CSV header: %w", err)
